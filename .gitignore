@@ -1,0 +1,8 @@
+node_modules/
+dist*/
+*.zip
+psd_alldata.csv
+psd_state.json
+vite.log
+_inline_check.js
+.DS_Store
