@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>USDA PSD 全球农产品数据看板</title>
+<script src="assets/echarts.min.js"></script>
+<script>if(!window.echarts){document.write('<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"><\/script>')}</script>
+<script src="data/_index.js"></script>
+<style>
+  :root{
+    --green:#0e9f5c; --green-d:#0b6e40; --ink:#0f1f16;
+    --bg:#f3f5f4; --card:#ffffff; --line:#e4e9e6;
+    --txt:#1c2b23; --muted:#64756c; --chip:#e6f4ec;
+    --ring:rgba(14,159,92,.16);
+    --shadow-sm:0 1px 2px rgba(16,24,20,.05),0 1px 3px rgba(16,24,20,.04);
+    --shadow-md:0 4px 12px rgba(16,24,20,.07),0 1px 3px rgba(16,24,20,.05);
+    --shadow-lg:0 12px 32px rgba(16,24,20,.12),0 2px 6px rgba(16,24,20,.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:var(--bg);color:var(--txt);font-size:14px;font-variant-numeric:tabular-nums;
+    -webkit-font-smoothing:antialiased}
+  /* ---------- header ---------- */
+  header{position:relative;color:#fff;padding:22px 28px 46px;overflow:hidden;
+    background:linear-gradient(120deg,#07281a 0%,#0d4d2e 55%,#0e9f5c 130%)}
+  header::before{content:"";position:absolute;inset:0;opacity:.5;
+    background:radial-gradient(600px 200px at 85% -40px,rgba(74,222,128,.25),transparent 60%),
+               radial-gradient(400px 160px at 10% 120%,rgba(255,255,255,.06),transparent 60%)}
+  header .hinner{position:relative;max-width:1280px;margin:0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  header h1{font-size:22px;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:10px}
+  header h1 .logo{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;
+    background:rgba(255,255,255,.14);backdrop-filter:blur(4px);font-size:18px}
+  header p{font-size:12.5px;color:rgba(255,255,255,.72);margin-top:6px}
+  .hbadge{font-size:11.5px;color:#bbf7d0;background:rgba(187,247,208,.12);border:1px solid rgba(187,247,208,.35);
+    padding:4px 12px;border-radius:999px;white-space:nowrap;backdrop-filter:blur(4px)}
+  /* ---------- layout ---------- */
+  .wrap{max-width:1280px;margin:-30px auto 0;padding:0 20px 48px;position:relative}
+  /* ---------- controls ---------- */
+  .controls{background:rgba(255,255,255,.92);backdrop-filter:blur(10px);
+    border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-md);
+    padding:16px 18px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;
+    position:sticky;top:10px;z-index:60}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.4px;text-transform:uppercase}
+  select,input[type=text]{
+    border:1px solid var(--line);border-radius:10px;padding:8px 30px 8px 12px;font-size:13.5px;
+    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364756c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
+    min-width:140px;outline:none;color:var(--txt);cursor:pointer;
+    transition:border-color .15s,box-shadow .15s;appearance:none;-webkit-appearance:none}
+  input[type=text]{background-image:none;padding-right:12px;cursor:text}
+  select:hover,input[type=text]:hover{border-color:#c3cec7}
+  select:focus,input[type=text]:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--ring)}
+  /* iOS-style segmented control */
+  .seg{display:flex;background:#ecefec;border-radius:999px;padding:3px;gap:2px}
+  .seg button{border:none;background:transparent;padding:6px 14px;font-size:13px;cursor:pointer;
+    color:var(--muted);border-radius:999px;font-weight:500;transition:all .18s}
+  .seg button:hover{color:var(--txt)}
+  .seg button.on{background:#fff;color:var(--green-d);box-shadow:var(--shadow-sm);font-weight:600}
+  /* buttons */
+  .btn{border:none;background:linear-gradient(135deg,#10b264,#0c8a4d);color:#fff;border-radius:10px;
+    padding:9px 20px;font-size:13.5px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(14,159,92,.3);
+    transition:transform .12s,box-shadow .15s,filter .15s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(14,159,92,.38);filter:brightness(1.05)}
+  .btn:active{transform:translateY(0)}
+  .btn.ghost{background:#fff;color:var(--green-d);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+  .btn.ghost:hover{border-color:var(--green);box-shadow:var(--shadow-md)}
+  /* ---------- country picker ---------- */
+  .picker{position:relative}
+  .picker-box{border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px 10px;
+    min-width:340px;max-width:520px;min-height:38px;cursor:pointer;display:flex;flex-wrap:wrap;gap:5px;align-items:center;
+    transition:border-color .15s,box-shadow .15s}
+  .picker-box:hover{border-color:#c3cec7}
+  .chip{background:var(--chip);border:1px solid #cde9da;border-radius:999px;padding:3px 6px 3px 10px;font-size:12px;
+    display:inline-flex;align-items:center;gap:5px;color:#0b3d24;font-weight:500}
+  .chip b{cursor:pointer;color:var(--green-d);display:inline-flex;align-items:center;justify-content:center;
+    width:15px;height:15px;border-radius:50%;font-size:10px;transition:background .15s}
+  .chip b:hover{background:rgba(11,110,64,.14)}
+  .picker-ph{color:#9aa8a0;font-size:13px}
+  .picker-panel{position:absolute;top:calc(100% + 6px);left:0;z-index:70;background:#fff;
+    border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);width:400px;display:none;overflow:hidden}
+  .picker-panel.open{display:block;animation:pop .14s ease-out}
+  @keyframes pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .picker-panel .ph2{padding:10px;border-bottom:1px solid var(--line);background:#fafbfa}
+  .picker-panel input{width:100%}
+  .quick{padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+  .quick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;font-size:12px;
+    cursor:pointer;color:var(--green-d);font-weight:500;transition:all .15s}
+  .quick button:hover{background:var(--chip);border-color:#cde9da}
+  .clist{max-height:264px;overflow:auto;padding:6px}
+  .citem{padding:7px 10px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between;
+    border-radius:8px;transition:background .12s}
+  .citem:hover{background:#f2f7f4}
+  .citem.sel{color:var(--green-d);font-weight:600;background:var(--chip)}
+  /* ---------- cards ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);
+    margin-top:16px;padding:18px 20px}
+  #chart{width:100%;height:500px}
+  .meta{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.7;border-top:1px dashed var(--line);padding-top:10px}
+  .meta b{color:var(--txt)}
+  /* ---------- table ---------- */
+  table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:10px}
+  th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid #eef2ef}
+  th{background:#f7faf8;position:sticky;top:0;color:var(--muted);font-weight:600;font-size:11.5px;letter-spacing:.3px;border-bottom:1px solid var(--line)}
+  td:first-child,th:first-child{text-align:center;position:sticky;left:0;background:#fff;font-weight:600}
+  th:first-child{background:#f7faf8}
+  tbody tr:hover td{background:#f4faf6}
+  td:first-child{background:#fff}
+  tbody tr:hover td:first-child{background:#f4faf6}
+  .tablewrap{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+  .tabrow{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  .tabrow strong{font-size:14px}
+  .hidden{display:none}
+  /* ---------- footer ---------- */
+  footer{margin-top:20px;font-size:12px;color:var(--muted);line-height:1.9;background:var(--card);
+    border:1px solid var(--line);border-radius:16px;padding:16px 20px;box-shadow:var(--shadow-sm)}
+  footer b{color:var(--txt)}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:#cfd8d2;border-radius:99px;border:2px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:#aebbb3;border:2px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-track{background:transparent}
+  @media (max-width:760px){
+    header{padding:16px 18px 40px}
+    .wrap{padding:0 12px 32px}
+    .controls{position:static}
+    .picker-box{min-width:260px}
+    #chart{height:360px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hinner">
+    <div>
+      <h1><span class="logo">🌾</span>USDA PSD 全球农产品供需数据看板</h1>
+      <p>数据源：USDA FAS Production, Supply and Distribution (PSD) Online 全量数据库 · 63 个品类 × 214 个国家/地区 × 1960 至今</p>
+    </div>
+    <span class="hbadge">● 数据更新至 2026-11</span>
+  </div>
+</header>
+<div class="wrap">
+
+  <div class="controls">
+    <div class="field">
+      <label>品类分组</label>
+      <select id="groupSel"></select>
+    </div>
+    <div class="field">
+      <label>品类</label>
+      <select id="commSel" style="min-width:200px"></select>
+    </div>
+    <div class="field picker">
+      <label>指标（可多选，不同单位自动双轴）</label>
+      <div class="picker-box" id="attrBox" style="min-width:280px;max-width:380px"></div>
+      <div class="picker-panel" id="attrPanel" style="width:340px">
+        <div class="clist" id="attrList" style="max-height:320px"></div>
+      </div>
+    </div>
+    <div class="field picker">
+      <label>国家 / 地区（可多选，含「全球」）</label>
+      <div class="picker-box" id="pickerBox"></div>
+      <div class="picker-panel" id="pickerPanel">
+        <div class="ph2"><input type="text" id="countrySearch" placeholder="搜索国家（中/英文）…"></div>
+        <div class="quick" id="quickRow"></div>
+        <div class="clist" id="countryList"></div>
+      </div>
+    </div>
+    <div class="field">
+      <label>起始年度</label>
+      <select id="yearFrom"></select>
+    </div>
+    <div class="field">
+      <label>结束年度</label>
+      <select id="yearTo"></select>
+    </div>
+    <div class="field">
+      <label>图型</label>
+      <div class="seg" id="typeSeg">
+        <button data-v="line" class="on">折线</button>
+        <button data-v="bar">柱状</button>
+        <button data-v="seasonal">季节图</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>数值</label>
+      <div class="seg" id="yoySeg">
+        <button data-v="abs" class="on">绝对量</button>
+        <button data-v="yoy">同比增速</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>数据源</label>
+      <div class="seg" id="dataSeg">
+        <button data-v="static" class="on">内置·快</button>
+        <button data-v="live">实时 API</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>频率</label>
+      <div class="seg" id="freqSeg">
+        <button data-v="my" class="on">年度</button>
+        <button data-v="monthly">月度修订</button>
+      </div>
+    </div>
+    <button class="btn" id="renderBtn">生成图表</button>
+  </div>
+
+  <div class="card">
+    <div id="chart"></div>
+    <div class="meta" id="chartMeta"></div>
+  </div>
+
+  <footer>
+    <b>口径说明</b><br>
+    · 「全球」为各国/地区加总（欧盟作为单一主体，成员国不重复计入；单产类指标不直接加总，全球单产 = 全球产量 / 全球面积）。<br>
+    · 库存消费比（衍生指标）= 期末库存 ÷（国内消费 + 出口）×100%，为 WASDE 常用口径，仅当选中品类具备期末库存/国内消费/出口三项时可用。<br>
+    · 各市场年度（MY）起点因品类与国别而异（如美国大豆 MY 2024 = 2024/25，即 2024 年 9 月–2025 年 8 月）；畜牧乳品类市场年度即日历年度。<br>
+    · 每个品类的<b>最新市场年度为 USDA 预测/估计值</b>：折线以虚线段 + 阴影区显示，柱状以半透明虚线框显示，数据表带 * 号；历史年度为已发布统计值（仍可能有小幅修订）。<br>
+    · <b>季节图</b>（金融领域常用的年份叠加画法）：x 轴为日历月、每个年份一条阶梯线；年度值按「该月归属的市场年度」映射——各国市场年度起点月不同（美豆 9 月、巴西大豆 2 月且 MY 以第二年起算、美国小麦 6 月、阿根廷小麦 12 月等，均按 USDA 公布口径），阶梯跳变处即新作切换时点。季节图使用第一个选中的国家/地区，且仅支持绝对量。<br>
+    · 数据为 PSD 最新一次修订值；历史早期部分国家数据可能缺失。<br>
+    · <b>数据源双模式</b>：默认「内置·快」为 2026-11 全量数据包，本地秒开；切换到「实时 API」则逐次查询 USDA PSD 官方接口（PSDOnlineApi，跨域已获许可），数据始终与官网同步（速度取决于到 USDA 的网络）。实时模式下接口不可用会自动回退内置包。「全球」实时模式为 USDA 官方合计，内置模式为防重复计算的各国加总。<br>
+    · <b>频率说明</b>：PSD 供需数据本身只有年度（市场年度）频率；「月度修订」是另一种分析视角——同一市场年度的估计值在各期 WASDE 发布之间如何逐月调整（如美豆 MY2025/26 期末库存：6 月发布 8,032 → 9 月 8,168 → 11 月 7,885 千吨）。贸易类指标另有 TY（贸易年，统一日历年口径）属性，可在指标下拉中直接选择（TY Exports / TY Imports 等）。<br>
+    · 原始数据：apps.fas.usda.gov/psdonline（USDA  Foreign Agricultural Service）。
+  </footer>
+</div>
+
+<script>
+(function(){
+  const IDX = window.PSD_INDEX;
+  const $ = id => document.getElementById(id);
+  const state = {
+    comm: null, attr: null, attrs: ["028"], countries: [], yearFrom: null, yearTo: null,
+    chartType: 'line', mode: 'abs', freq: 'my', dataCache: {}, chart: null,
+  };
+  const SU_ATTRS = ["176","125","088"]; // ending stocks, dom consumption, exports
+
+  // ---------- helpers ----------
+  const myLabel = (y, plain) => plain ? String(y) : y + "/" + String((y+1)%100).padStart(2,"0");
+  const valOf = p => (p && typeof p==="object") ? p.value : p;  // 兼容 {value,itemStyle} 数据点
+  const fmt = v => { v = valOf(v); return v==null ? "" : (Math.abs(v)>=1000 ? v.toLocaleString("en-US",{maximumFractionDigits:1}) : (+v.toFixed(2)).toString()); };
+  function loadCommodity(code){
+    if (state.dataCache[code]) return Promise.resolve(state.dataCache[code]);
+    return new Promise((res,rej)=>{
+      const s=document.createElement("script");
+      s.src="data/"+code+".js";
+      s.onload=()=>{ state.dataCache[code]=window.PSD_DATA[code]; res(state.dataCache[code]); };
+      s.onerror=rej;
+      document.head.appendChild(s);
+    });
+  }
+  const cnCountry = c => (IDX.countryCN[c] ? IDX.countryCN[c] + " " : "") + (IDX.countries[c]||c);
+  const cnAttr = a => (IDX.attrCN[a] ? IDX.attrCN[a] + " · " : "") + (IDX.attributes[a]||a);
+
+  // ---------- live API layer（网站直接查询 USDA 接口，数据始终最新） ----------
+  const API = "https://apps.fas.usda.gov/PSDOnlineApi/api";
+  const CRITERIA = {queryId:0,commodityGroupCode:null,chkCommoditySummary:false,chkAttribSummary:false,
+    chkCountrySummary:false,commoditySummaryText:"",attribSummaryText:"",countrySummaryText:"",
+    optionColumn:"year",chkTopCountry:false,topCountryCount:"",chkfileFormat:false,chkPrevMonth:false,
+    chkMonthChange:false,chkCodes:false,chkYearChange:false,queryName:"",
+    sortOrder:"Commodity/Attribute/Country",topCountryState:false};
+  state.live = false; state.maxMY = 2027; state.nextRelease = ""; state.renderSeq = 0;
+  const CN_REV = {}; Object.entries(IDX.countries).forEach(([c,n])=>CN_REV[n]=c);
+  async function apiGet(path, timeoutMs=10000){
+    const ctrl = new AbortController(); const t = setTimeout(()=>ctrl.abort(), timeoutMs);
+    try{
+      const r = await fetch(API+path, {signal:ctrl.signal});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  async function apiQuery(commCode, attrIds, countryCodes, years){
+    const payload = {...CRITERIA, commodities:[commCode], attributes:attrIds.map(String),
+      countries:countryCodes.map(c=>c==="WORLD"?"R00":c), marketYears:years};
+    const r = await fetch(API+"/query/RunQuery", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return r.json();
+  }
+  // 把 RunQuery 响应合并进 d.data（与静态数据文件同构）
+  function mergeQueryResult(d, res){
+    const n2a = d.attrNameToId || {};
+    let cur = null, merged = 0;
+    for(const row of (res.queryResult||[])){
+      if(row.attribute) cur = n2a[row.attribute.trim()];
+      if(!cur) continue;
+      const cc = row.country==="World" ? "WORLD" : CN_REV[row.country];
+      if(!cc) continue;
+      d.data[cur] = d.data[cur] || {};
+      const map = Object.fromEntries(d.data[cur][cc]||[]);
+      for(const k of Object.keys(row)){
+        const m = k.match(/^(\d{4})\/(\d{4})$/);
+        if(m && row[k]!=null) map[+m[1]] = +row[k];
+      }
+      d.data[cur][cc] = Object.entries(map).map(([y,v])=>[+y,v]).sort((a,b)=>a[0]-b[0]);
+      if(row["unit Description"]) d.units[cur] = row["unit Description"].trim();
+      merged++;
+    }
+    return merged;
+  }
+  // 确保 d.data 拥有 attrs × countries 的序列；缺口时一次性查询补齐
+  async function ensureSeries(d, attrIds, countries){
+    if(!d.live) return;
+    const missingA=[], missingC=new Set();
+    attrIds.forEach(a=>{
+      const have = d.data[a]||{};
+      countries.forEach(c=>{ if(!(c in have)) missingC.add(c); });
+      if(!countries.every(c=>c in (d.data[a]||{}))) missingA.push(a);
+    });
+    if(!missingA.length) return;
+    const years=[]; for(let y=1960;y<=state.maxMY;y++) years.push(y);
+    try{
+      const res = await apiQuery(d.code, missingA, [...missingC], years);
+      mergeQueryResult(d, res);
+      // 无数据的国家也登记空序列，避免重复请求
+      missingA.forEach(a=>{ d.data[a]=d.data[a]||{}; missingC.forEach(c=>{ if(!(c in d.data[a])) d.data[a][c]=[]; }); });
+    }catch(e){
+      console.warn("API 失败，回退到内置数据包", e);
+      const sd = await loadCommodity(d.code);   // 静态兜底
+      d.data = sd.data; d.units = {...d.units, ...sd.units}; d.live = false;
+      const badge=document.querySelector(".hbadge");
+      if(badge) badge.textContent = "● 内置数据包（API 暂不可用）";
+    }
+  }
+
+  // ---------- init selectors ----------
+  function updateBadge(){
+    const badge=document.querySelector(".hbadge");
+    if(!badge) return;
+    badge.textContent = state.live
+      ? "● USDA API 实时数据" + (state.nextRelease?` · 下次发布 ${state.nextRelease}`:"")
+      : "● 内置数据包 2026-11（秒开）";
+  }
+  async function init(){
+    // 默认内置数据包（秒开）；后台探测 API 元数据备用，不阻塞首屏
+    state.live = false;
+    updateBadge();
+    apiGet("/query/getMaxMarketYear", 15000).then(v=>{state.maxMY=+v||2027;}).catch(()=>{});
+    apiGet("/downloadableData/GetNextRelease", 15000).then(v=>{state.nextRelease=String(v||"").trim();}).catch(()=>{});
+    const gorder=["谷物","油籽","蛋白粕","植物油","畜牧·乳品","糖·咖啡·棉花","果蔬·坚果","其他"];
+    const groups = gorder.filter(g=>IDX.commodities.some(c=>c.group===g));
+    $("groupSel").innerHTML = groups.map(g=>`<option>${g}</option>`).join("");
+    $("groupSel").onchange = ()=>{ fillCommodities(); onCommodityChange(); };
+    $("groupSel").value = groups[0];
+    fillCommodities();
+    $("commSel").selectedIndex = 0;
+    $("commSel").onchange = onCommodityChange;
+    attrPickerInit();
+    segInit("typeSeg", v=>state.chartType=v);
+    segInit("yoySeg", v=>state.mode=v);
+    segInit("freqSeg", v=>state.freq=v);
+    $("dataSeg").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      $("dataSeg").querySelectorAll("button").forEach(x=>x.classList.remove("on"));
+      b.classList.add("on");
+      const live = b.dataset.v==="live";
+      if(state.live===live) return;
+      state.live = live; updateBadge();
+      onCommodityChange();
+    });
+    $("renderBtn").onclick = render;
+    pickerInit();
+    onCommodityChange();
+  }
+  function segInit(id, cb){
+    $(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      $(id).querySelectorAll("button").forEach(x=>x.classList.remove("on"));
+      b.classList.add("on"); cb(b.dataset.v); render();
+    });
+  }
+  function fillCommodities(){
+    const g = $("groupSel").value;
+    const list = IDX.commodities.filter(c=>c.group===g);
+    $("commSel").innerHTML = list.map(c=>
+      `<option value="${c.code}">${c.nameCN ? c.nameCN+" · " : ""}${c.name}</option>`).join("");
+  }
+  async function onCommodityChange(){
+    const code = $("commSel").value;
+    const seq = ++state.renderSeq;
+    // 元数据骨架：名称/分组/国家列表来自内置字典；实时模式下数据按需从 API 拉取
+    const meta = IDX.commodities.find(c=>c.code===code);
+    let d;
+    if(state.live){
+      d = state.dataCache[code+"_live"];
+      if(!d){
+        d = {code, name:meta.name, nameCN:meta.nameCN, group:meta.group,
+             units:{}, countries:[], lastRevision:meta.lastRevision,
+             data:{}, live:true, attrNameToId:{}};
+        state.dataCache[code+"_live"] = d;
+        try{
+          const alist = await apiGet("/query/GetMultiCommodityAttributes?commodityCodes="+code, 10000);
+          d.attrsLive = alist.map(a=>String(a.attributeId).padStart(3,"0"));
+          alist.forEach(a=>d.attrNameToId[a.attributeName.trim()]=String(a.attributeId).padStart(3,"0"));
+        }catch(e){
+          d.attrsLive = null;
+          // 名称→ID 映射回退到内置字典
+          Object.entries(IDX.attributes).forEach(([id,name])=>d.attrNameToId[name.trim()]=id);
+        }
+      }
+    }else{
+      d = await loadCommodity(code);
+    }
+    if(seq!==state.renderSeq) return;
+    state.comm = d;
+    // 国家列表：实时模式用全量国家字典（查询无数据的国家自然为空）；静态模式用数据文件
+    if(d.live){
+      d.countries = Object.keys(IDX.countries).sort((a,b)=>IDX.countries[a].localeCompare(IDX.countries[b]));
+    }
+    const attrs = d.attrsLive || meta.attrs;
+    d.attrsAvailable = attrs.slice();
+    if (SU_ATTRS.every(a=>attrs.includes(a))) d.attrsAvailable.unshift("__SU__");
+    state.attrs = attrs.includes("028") ? ["028"] : [attrs[0]];
+    state.attr = state.attrs[0];
+    buildAttrPanel();
+    // year range
+    const years = d.live ? Array.from({length:state.maxMY-1959},(_,i)=>1960+i) : allYears(d);
+    $("yearFrom").innerHTML = years.map(y=>`<option value="${y}">${y}</option>`).join("");
+    $("yearTo").innerHTML = years.map(y=>`<option value="${y}">${y}</option>`).join("");
+    const lo = Math.max(years[0], years[years.length-1]-26);
+    $("yearFrom").value = lo; $("yearTo").value = years[years.length-1];
+    $("yearFrom").onchange = $("yearTo").onchange = render;
+    // 先用「全球」秒出首屏，再并行补 Top3 生产国后刷新
+    state.countries = ["WORLD"];
+    buildCountryPanel();
+    render();                       // render 同步段会递增 renderSeq
+    const seqAfterFirst = state.renderSeq;
+    const tops = await topCountries(d, 3);
+    if(seqAfterFirst!==state.renderSeq) return;
+    state.countries = ["WORLD", ...tops.filter(c=>c!=="WORLD")];
+    buildCountryPanel();
+    render();
+  }
+  function allYears(d){
+    const s = new Set();
+    Object.values(d.data).forEach(attr=>Object.values(attr).forEach(ser=>ser.forEach(p=>s.add(p[0]))));
+    return [...s].sort((a,b)=>a-b);
+  }
+  const DEFUNCT = new Set(["E2","E3","UR","YO","YU","SR","CZ","SU"]);
+  async function topCountries(d, n){
+    if(d.live){
+      // 实时模式：API 单次查询上限约 50 行，按 40 国一批并行查询后合并排名
+      // 注意：排名数据只进临时对象，不能污染 d.data（那里只放全历史序列）
+      const tmp = {data:{}, units:{}, attrNameToId:d.attrNameToId};
+      const list = d.countries.filter(c=>!DEFUNCT.has(c));
+      const chunks = [];
+      for(let i=0;i<list.length;i+=40) chunks.push(list.slice(i,i+40));
+      try{
+        const results = await Promise.all(chunks.map(ch=>
+          apiQuery(d.code, ["028"], ch, [state.maxMY-2, state.maxMY-1, state.maxMY]).catch(()=>null)));
+        results.filter(Boolean).forEach(res=>mergeQueryResult(tmp, res));
+        return rankFrom(tmp.data["028"]||{}, n);
+      }catch(e){ return []; }
+    }
+    return rankFrom((d.data||{})["028"] || (d.data||{})[state.attr] || {}, n);
+  }
+  function rankFrom(prod, n){
+    let maxY = 0;
+    Object.values(prod).forEach(ser=>{ if(ser.length && ser[ser.length-1][0]>maxY) maxY=ser[ser.length-1][0]; });
+    // 各国取自己的最新值，但与全库最新年差 3 年以上的（如已消亡实体）剔除
+    const latest = Object.entries(prod)
+      .map(([k,ser])=>{ const p = ser.length ? ser[ser.length-1] : null;
+        return [k, (p && maxY-p[0]<=3) ? p[1] : 0]; })
+      .filter(([k,v])=>k!=="WORLD" && !DEFUNCT.has(k) && v>0)
+      .sort((a,b)=>b[1]-a[1]);
+    return latest.slice(0,n).map(x=>x[0]);
+  }
+
+  // ---------- country picker ----------
+  function pickerInit(){
+    const box=$("pickerBox"), panel=$("pickerPanel");
+    box.onclick = e=>{ if(e.target.tagName!=="B") panel.classList.toggle("open"); };
+    document.addEventListener("click", e=>{
+      if(!panel.contains(e.target) && !box.contains(e.target)) panel.classList.remove("open");
+    });
+    $("countrySearch").oninput = buildCountryList;
+  }
+  function buildCountryPanel(){
+    const d=state.comm;
+    const quick=$("quickRow");
+    quick.innerHTML="";
+    const mk=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.onclick=fn;quick.appendChild(b);};
+    mk("全球",()=>{state.countries=["WORLD"];buildCountryList();render();});
+    mk("Top5 生产国",async()=>{state.countries=[...new Set(["WORLD",...(await topCountries(d,5))])];buildCountryList();render();});
+    mk("清空",()=>{state.countries=[];buildCountryList();});
+    buildCountryList();
+  }
+  function buildCountryList(){
+    const q=($("countrySearch").value||"").toLowerCase();
+    const d=state.comm;
+    const items=[["WORLD","🌐 全球 World (加总)"],...d.countries.map(c=>[c,cnCountry(c)])];
+    $("countryList").innerHTML = items
+      .filter(([c,n])=>!q || n.toLowerCase().includes(q) || c.toLowerCase().includes(q))
+      .map(([c,n])=>`<div class="citem ${state.countries.includes(c)?'sel':''}" data-c="${c}">${n}<span>${state.countries.includes(c)?'✓':''}</span></div>`).join("");
+    $("countryList").querySelectorAll(".citem").forEach(el=>el.onclick=()=>{
+      const c=el.dataset.c, i=state.countries.indexOf(c);
+      i>=0 ? state.countries.splice(i,1) : (state.countries.length<12 ? state.countries.push(c) : alert("最多同时对比 12 个国家/地区"));
+      buildCountryList(); renderChips(); render();
+    });
+    renderChips();
+  }
+  function renderChips(){
+    const box=$("pickerBox");
+    box.innerHTML = state.countries.length
+      ? state.countries.map(c=>`<span class="chip">${c==="WORLD"?"🌐 全球":cnCountry(c)}<b data-c="${c}">✕</b></span>`).join("")
+      : `<span class="picker-ph">点击选择国家/地区…</span>`;
+    box.querySelectorAll("b").forEach(b=>b.onclick=()=>{
+      state.countries=state.countries.filter(c=>c!==b.dataset.c);
+      buildCountryList(); render();
+    });
+  }
+
+  // ---------- series building ----------
+  const shortAttr = a => a==="__SU__" ? "库存消费比" : (IDX.attrCN[a] || (IDX.attributes[a]||a).trim());
+  function attrPickerInit(){
+    const box=$("attrBox"), panel=$("attrPanel");
+    box.onclick = e=>{ if(e.target.tagName!=="B") panel.classList.toggle("open"); };
+    document.addEventListener("click", e=>{
+      if(!panel.contains(e.target) && !box.contains(e.target)) panel.classList.remove("open");
+    });
+  }
+  function buildAttrPanel(){
+    const d=state.comm;
+    $("attrList").innerHTML = d.attrsAvailable.map(a=>{
+      const u = a==="__SU__" ? "%" : (d.units[a]||"");
+      return `<div class="citem ${state.attrs.includes(a)?'sel':''}" data-a="${a}">${cnAttr(a)}${u?"　"+u:""}<span>${state.attrs.includes(a)?'✓':''}</span></div>`;
+    }).join("");
+    $("attrList").querySelectorAll(".citem").forEach(el=>el.onclick=()=>{
+      const a=el.dataset.a, i=state.attrs.indexOf(a);
+      if(i>=0){ if(state.attrs.length>1) state.attrs.splice(i,1); }
+      else state.attrs.push(a);
+      state.attr = state.attrs[0];
+      buildAttrPanel(); renderAttrChips(); render();
+    });
+    renderAttrChips();
+  }
+  function renderAttrChips(){
+    $("attrBox").innerHTML = state.attrs.length
+      ? state.attrs.map(a=>`<span class="chip">${a==="__SU__"?"★ ":""}${shortAttr(a)}<b data-a="${a}">✕</b></span>`).join("")
+      : `<span class="picker-ph">点击选择指标…</span>`;
+    $("attrBox").querySelectorAll("b").forEach(b=>b.onclick=()=>{
+      if(state.attrs.length<=1) return;
+      state.attrs=state.attrs.filter(a=>a!==b.dataset.a);
+      state.attr=state.attrs[0];
+      buildAttrPanel(); render();
+    });
+  }
+  function getSeries(d, country, attrId){
+    attrId = attrId || state.attr;
+    if (attrId==="__SU__"){
+      const end=Object.fromEntries(d.data["176"][country]||[]);
+      const dom=Object.fromEntries(d.data["125"][country]||[]);
+      const exp=Object.fromEntries(d.data["088"][country]||[]);
+      const ys=Object.keys(end).filter(y=>dom[y]!=null&&exp[y]!=null).map(Number).sort((a,b)=>a-b);
+      return ys.map(y=>[y, +(end[y]/(dom[y]+exp[y])*100).toFixed(2)]);
+    }
+    return (d.data[attrId]||{})[country]||[];
+  }
+  const unitOf = a => a==="__SU__" ? "%" : ((state.comm&&state.comm.units[a])||"");
+  function currentUnit(){ return unitOf(state.attr); }
+  function attrLabel(){
+    if(state.attrs.length>1) return state.attrs.map(shortAttr).join(" + ");
+    return state.attr==="__SU__" ? "库存消费比（期末库存/总用）" : cnAttr(state.attr);
+  }
+
+  // ---------- seasonal (finance-style: one line per year over months) ----------
+  // 市场年度起点月（USDA 公布口径）: [起点月, 第二年开始] 。未列入的按品类默认。
+  const MY_START = {
+    "0410000": {def:[7,0], c:{AR:[12,0],AS:[10,0],CA:[8,0],CH:[7,0],E4:[7,0],IN:[4,0],KZ:[9,0],RS:[7,0],TU:[6,0],UP:[7,0],US:[6,0]}}, // 小麦
+    "0440000": {def:[9,0], c:{AR:[3,1],BR:[3,1],SF:[5,1],RS:[10,0],UP:[10,0],CH:[10,0],US:[9,0],MX:[9,0]}}, // 玉米
+    "0422110": {def:[1,0], c:{US:[8,0],IN:[10,0]}}, // 大米
+    "0430000": {def:[7,0], c:{AS:[11,0],CA:[8,0],E4:[7,0],KZ:[7,0],RS:[7,0],UP:[7,0]}}, // 大麦
+    "0459200": {def:[9,0], c:{AR:[3,1],AS:[3,1],US:[9,0]}}, // 高粱
+    "2222000": {def:[9,0], c:{BR:[2,1],AR:[4,1],PY:[2,1],CH:[10,0],US:[9,0]}}, // 大豆
+    "2222001": {def:[9,0], c:{BR:[2,1],AR:[4,1],PY:[2,1],CH:[10,0],US:[9,0]}},
+    "0813100": {def:[9,0], c:{BR:[2,1],AR:[4,1],PY:[2,1],CH:[10,0],US:[9,0]}}, // 豆粕
+    "0813101": {def:[9,0], c:{BR:[2,1],AR:[4,1],PY:[2,1],CH:[10,0],US:[9,0]}},
+    "4232000": {def:[9,0], c:{BR:[2,1],AR:[4,1],PY:[2,1],CH:[10,0],US:[9,0]}}, // 豆油
+    "4232001": {def:[9,0], c:{BR:[2,1],AR:[4,1],PY:[2,1],CH:[10,0],US:[9,0]}},
+    "2226000": {def:[7,0], c:{CA:[8,0]}}, // 油菜籽
+    "2224000": {def:[9,0], c:{AR:[3,1]}}, // 葵花籽
+    "0612000": {def:[10,0], c:{BR:[4,0]}}, // 糖
+    "0711100": {def:[10,0], c:{BR:[7,0]}}, // 咖啡
+    "2631000": {def:[8,0], c:{}}, // 棉花
+    "4243000": {def:[10,0], c:{}}, // 棕榈油
+  };
+  const MONTHS_CN=["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
+  function myRule(comm, country){
+    if (state.comm && state.comm.group==="畜牧·乳品") return [1,0];
+    const c=MY_START[comm];
+    if(!c) return [10,0];
+    return (c.c && c.c[country]) || c.def;
+  }
+  // 日历 (Y, m) 归属的市场年度
+  function myForMonth(Y, m, s, sh){
+    return sh ? (m>=s ? Y-1 : Y-2) : (m>=s ? Y : Y-1);
+  }
+  function seasonalRender(d, y0, y1, plainYear, fcYear){
+    const country = state.countries[0];
+    const cname = country==="WORLD" ? "全球" : cnCountry(country);
+    const [s, sh] = myRule(d.code, country);
+    let yList=[]; for(let y=y0;y<=y1;y++) yList.push(y);
+    if(yList.length>20) yList=yList.slice(-20);
+    const smap = Object.fromEntries(getSeries(d, country));
+    const matrix = yList.map(Y=>{
+      const vals=[], mys=[];
+      for(let m=1;m<=12;m++){
+        const my=myForMonth(Y,m,s,sh);
+        mys.push(my); vals.push(smap[my]??null);
+      }
+      return {Y, vals, mys, hasFc: mys.includes(fcYear)};
+    });
+    const unit = state.mode==="yoy" ? currentUnit() : currentUnit(); // 季节图仅绝对量
+    const title = `${d.nameCN||d.name} · ${attrLabel()} · ${cname} · 季节图`;
+    const series = matrix.map((row,i)=>({
+      name: String(row.Y)+(row.hasFc?"*":""), type:"line", step:"end",
+      symbol:"circle", symbolSize:4, connectNulls:false,
+      data: row.vals,
+      lineStyle: row.hasFc?{type:"dashed", width:2.5}:{},
+      emphasis:{focus:"series"},
+    }));
+    if(matrix.some(r=>r.hasFc))
+      series.push({name:"含预测值年份（*）", type:"line", data:[],
+        lineStyle:{color:"#d99a2b", type:"dashed", width:2.5}, itemStyle:{color:"#d99a2b"}});
+    const opt={
+      color:PALETTE,
+      tooltip:{trigger:"axis", valueFormatter:v=>fmt(v), ...TOOLTIP_STYLE,
+        axisPointer:{type:"line", lineStyle:{color:"#b6c4bb",type:"dashed"}},
+        formatter: ps=>{
+          const m=(ps[0].dataIndex??0)+1;
+          const lines=ps.map(p=>{
+            const row=matrix.find(r=>String(r.Y)+(r.hasFc?"*":"")===p.seriesName);
+            const my=row?row.mys[m-1]:"";
+            return `${p.marker}${p.seriesName}年（MY ${my}）: <b>${fmt(p.value)}</b>`;
+          });
+          return `${m}月<br>`+lines.join("<br>");
+        }},
+      legend:{top:0,type:"scroll", textStyle:{color:"#3c4a42"}},
+      grid:{left:70,right:20,top:44,bottom:40},
+      xAxis:{type:"category",data:MONTHS_CN, axisLine:{lineStyle:{color:"#dfe6e1"}},
+        axisTick:{show:false}, axisLabel:{color:"#64756c"}},
+      yAxis:{type:"value",name:unit,axisLabel:{formatter:v=>fmt(v),color:"#64756c"},
+        nameTextStyle:{color:"#8a968f"},splitLine:{lineStyle:{color:"#eef2ee"}}},
+      toolbox:{feature:{saveAsImage:{title:"保存图片"},dataView:{title:"查看数据",readOnly:true}}},
+      series,
+    };
+    // 新作起点竖线
+    series.length && (opt.series[0].markLine={silent:true, symbol:"none",
+      lineStyle:{color:"#b9770e",type:"dashed"},
+      label:{formatter:`新作起点 ${s}月`, position:"insideEndTop", color:"#b9770e", fontSize:11},
+      data:[{xAxis:MONTHS_CN[s-1]}]});
+    if(!state.chart) state.chart=echarts.init($("chart"));
+    state.chart.setOption(opt,{notMerge:true});
+    $("chartMeta").innerHTML =
+      `<b>${title}</b>　单位：${unit||"—"}　|　${cname}市场年度起点：${s}月（USDA 口径${sh?"，MY 标注以第二年起算":""}）　|　`
+      + `季节图为年度值按市场年度归属映射到日历月的阶梯呈现；含最新预测年度的年份线以虚线显示（*）　|　季节图仅使用第一个选中的国家/地区`;
+    lastTable={kind:"seasonal", matrix, unit, fcYear};
+    buildTable();
+  }
+
+  // ---------- 月度修订轨迹（同一市场年度的估计值如何逐期调整） ----------
+  async function apiVizPoint(commCode, countryCode, attrId, period, Y){
+    const r = await fetch(API+"/CompositeVisualization/GetSingleAttributeAllYearsData",{
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({reportingPeriod:period, reportingCutoffPeriod:null,
+        commodityCode:commCode, regionCode:"R00", countryCode, attributeId:attrId})});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const res = await r.json();
+    const lbl2 = String(Y).slice(2)+"/"+String(Y+1).slice(2);
+    let idx = (res.categories||[]).indexOf(lbl2);
+    if(idx<0) idx = (res.categories||[]).indexOf(String(Y));
+    return {v: idx>=0 ? res.dataSeries[idx] : null, unit:(res.yAxisLabel||"").trim()};
+  }
+  async function monthlyRender(d, seq){
+    const Y = +$("yearTo").value;
+    const plainYear = d.group==="畜牧·乳品";
+    const countries = state.countries.slice(0,3);
+    // 月度修订为单指标轨迹；库存消费比改用期末库存
+    const attrId = state.attr==="__SU__" ? "176" : state.attr;
+    if(!state.chart) state.chart=echarts.init($("chart"));
+    state.chart.showLoading("default",{text:`USDA API 逐期查询中（${countries.length} 国 × 12 期）…`,color:"#0e9f5c",textColor:"#64756c",maskColor:"rgba(255,255,255,.75)"});
+    try{
+      const periodsAll = await apiGet("/CompositeVisualization/GetReportingPeriods", 20000);
+      const periods = periodsAll.slice(0,12).reverse();  // 最近 12 期，时间正序
+      const seriesData = await Promise.all(countries.map(async c=>{
+        const cc = c==="WORLD" ? "00" : c;
+        const vals = await Promise.all(periods.map(p=>apiVizPoint(d.code, cc, attrId, p.value, Y).catch(()=>null)));
+        return {country:c, vals};
+      }));
+      if(seq!==state.renderSeq) return;
+      state.chart.hideLoading();
+      const xLabels = periods.map(p=>p.value.slice(0,4)+"-"+p.value.slice(4));
+      let unit = "";
+      const series = seriesData.map((sd,i)=>{
+        const pts = sd.vals.map(x=>x?x.v:null);
+        const u = sd.vals.find(x=>x&&x.unit);
+        if(u && u.unit) unit = u.unit;
+        return {name:sd.country==="WORLD"?"全球":cnCountry(sd.country), type:"line",
+          symbol:"circle", symbolSize:6, connectNulls:false, data:pts,
+          itemStyle:{color:PALETTE[i%PALETTE.length]}, lineStyle:{color:PALETTE[i%PALETTE.length]},
+          emphasis:{focus:"series"}};
+      });
+      const opt={
+        color:PALETTE,
+        tooltip:{trigger:"axis", valueFormatter:v=>fmt(v), ...TOOLTIP_STYLE},
+        legend:{top:0,type:"scroll",textStyle:{color:"#3c4a42"}},
+        grid:{left:70,right:20,top:44,bottom:40},
+        xAxis:{type:"category",data:xLabels,axisLine:{lineStyle:{color:"#dfe6e1"}},axisTick:{show:false},axisLabel:{color:"#64756c"}},
+        yAxis:{type:"value",name:unit,scale:true,axisLabel:{formatter:v=>fmt(v),color:"#64756c"},nameTextStyle:{color:"#8a968f"},splitLine:{lineStyle:{color:"#eef2ee"}}},
+        toolbox:{feature:{saveAsImage:{title:"保存图片"},dataView:{title:"查看数据",readOnly:true}}},
+        series,
+      };
+      state.chart.setOption(opt,{notMerge:true});
+      $("chartMeta").innerHTML =
+        `<b>${d.nameCN||d.name} · ${attrLabel()}${state.attr==="__SU__"?"（期末库存）":""} · MY ${myLabel(Y,plainYear)} 估计值修订轨迹</b>`
+        + `　单位：${unit||"—"}　|　数据源：USDA PSD 在线 API（最近 12 次发布）　|　`
+        + `<span style="color:#b9770e">「月度修订」= 各期发布对同一市场年度估计值的逐期调整轨迹（非月度生产数据）；结束年度选择器决定追踪哪个 MY；最多显示前 3 个国家</span>`;
+      lastTable={kind:"monthly", xLabels, series};
+      buildTable();
+    }catch(e){
+      state.chart.hideLoading();
+      state.chart.clear();
+      $("chartMeta").textContent = "月度修订模式需要连接 USDA API，当前不可用：" + e.message + "。请稍后重试。";
+      console.warn(e);
+    }
+  }
+
+  // ---------- render ----------
+  const PALETTE=["#0e9f5c","#e05d4d","#2f7fc4","#d99a2b","#8a5fb0","#12a594","#e07020","#4f83c2","#a0a416","#b06ab3","#4b5e6e","#0d9488"];
+  const TOOLTIP_STYLE={backgroundColor:"rgba(15,31,22,.94)",borderWidth:0,padding:[10,14],
+    textStyle:{color:"#e7f0ea",fontSize:12},
+    extraCssText:"border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.28);"};
+  let lastTable=null;
+  async function render(){
+    const d=state.comm; if(!d||!state.countries.length) { if(state.chart) state.chart.clear(); return; }
+    const seq=++state.renderSeq;
+    const y0=+$("yearFrom").value, y1=+$("yearTo").value;
+    if(state.freq==="monthly"){ await monthlyRender(d, seq); return; }
+    const plainYear = d.group==="畜牧·乳品";
+    const needAttrs = [...new Set(state.attrs.flatMap(a=>a==="__SU__"?SU_ATTRS:[a]))];
+    if(!state.chart) state.chart=echarts.init($("chart"));
+    if(d.live) state.chart.showLoading("default",{text:"USDA API 查询中…",color:"#0e9f5c",textColor:"#64756c",maskColor:"rgba(255,255,255,.7)"});
+    await ensureSeries(d, needAttrs, state.countries);
+    state.chart.hideLoading();
+    if(seq!==state.renderSeq) return;
+    // 最新市场年度 = USDA 预测/估计值（实时模式按取回数据的最大年份）
+    let fcYear = 0;
+    needAttrs.forEach(a=>Object.values(d.data[a]||{}).forEach(ser=>ser.forEach(p=>{if(p[0]>fcYear)fcYear=p[0];})));
+    if(!fcYear) fcYear = allYears(d).slice(-1)[0];
+    if(state.chartType==="seasonal"){ seasonalRender(d, y0, y1, plainYear, fcYear); return; }
+    const series=[], yearsSet=new Set();
+    const multi = state.attrs.length>1;
+    state.countries.forEach(c=>{
+      state.attrs.forEach(a=>{
+        let pts=getSeries(d,c,a).filter(p=>p[0]>=y0&&p[0]<=y1);
+        if(!pts.length) return;
+        if(state.mode==="yoy"){
+          pts=pts.map((p,i,arr)=>{const prev=arr[i-1];return (prev&&prev[1]?[p[0],+((p[1]/prev[1]-1)*100).toFixed(2)]:null);}).filter(Boolean);
+        }
+        pts.forEach(p=>yearsSet.add(p[0]));
+        const cname = c==="WORLD"?"全球":cnCountry(c);
+        const name = !multi ? cname : (state.countries.length===1 ? shortAttr(a) : `${cname}·${shortAttr(a)}`);
+        series.push({name, type:state.chartType, smooth:false, symbolSize:5,
+          emphasis:{focus:"series"}, data:pts, _unit: state.mode==="yoy" ? "%" : unitOf(a)});
+      });
+    });
+    const years=[...yearsSet].sort((a,b)=>a-b);
+    const showFc = years.includes(fcYear);
+    const unit = state.mode==="yoy" ? "%" : (multi ? "多单位（见左右轴）" : currentUnit());
+    const title = `${d.nameCN||d.name} · ${attrLabel()}${state.mode==="yoy"?"（同比）":""}`;
+    const opt={
+      color:PALETTE,
+      tooltip:{trigger:"axis", valueFormatter:v=>fmt(v), ...TOOLTIP_STYLE,
+        axisPointer: state.chartType==="bar"
+          ? {type:"shadow", shadowStyle:{color:"rgba(14,159,92,.07)"}}
+          : {type:"line", lineStyle:{color:"#b6c4bb",type:"dashed"}}},
+      legend:{top:0,type:"scroll", textStyle:{color:"#3c4a42"}},
+      grid:{left:70,right:20,top:44,bottom:60},
+      xAxis:{type:"category",data:years.map(y=>myLabel(y,plainYear)),
+        axisLine:{lineStyle:{color:"#dfe6e1"}}, axisTick:{show:false},
+        axisLabel:{rotate:years.length>20?45:0, color:"#64756c",
+        formatter:(v,i)=> years[i]===fcYear ? v+" *" : v}},
+      yAxis:{type:"value",name:unit,axisLabel:{formatter:v=>fmt(v),color:"#64756c"},
+        nameTextStyle:{color:"#8a968f"},splitLine:{lineStyle:{color:"#eef2ee"}}},
+      dataZoom:years.length>15?[{type:"slider",bottom:8},{type:"inside"}]:[],
+      toolbox:{feature:{saveAsImage:{title:"保存图片"},dataView:{title:"查看数据",readOnly:true}}},
+      series:[]
+    };
+    // category axis with [year,value] data -> convert to aligned arrays
+    const aligned = series.map((s,i)=>{
+      const m=Object.fromEntries(s.data);
+      const color=PALETTE[i%PALETTE.length];
+      const base={...s, itemStyle:{color}, lineStyle:{color},
+        data:years.map(y=>{
+          const v=m[y]??null;
+          if(state.chartType==="line" && y>=fcYear) return null;  // 实线在预测年前截止，预测段只画虚线
+          if(v!=null && y===fcYear && state.chartType==="bar")
+            return {value:v, itemStyle:{color, opacity:.8, borderType:"dashed", borderColor:"#b9770e", borderWidth:2,
+                      decal:{symbol:"rect", symbolSize:1.4, rotation:Math.PI/6, color:"rgba(255,255,255,.65)"}},
+                    label:{show:true, position:"top", formatter:"预测", color:"#b9770e", fontSize:10, fontWeight:600}};
+          return v;
+        }), connectNulls:false};
+      return {base, m, color};
+    });
+    opt.series = aligned.map(a=>a.base);
+    // forecast overlay: dashed segment into the forecast year (line mode)
+    if(showFc && state.chartType==="line"){
+      aligned.forEach((a,i)=>{
+        const idx=years.indexOf(fcYear);
+        if(idx<1) return;
+        const seg=years.map((y,j)=>{
+          if(j<idx-1) return null;
+          const v=a.m[y]??null;
+          if(y===fcYear && v!=null)
+            return {value:v, itemStyle:{color:"#fff", borderColor:a.color, borderWidth:3}, symbolSize:9};
+          return v;
+        });
+        if(seg[idx]==null) return;
+        opt.series.push({name:a.base.name, type:"line", data:seg, connectNulls:false,
+          itemStyle:{color:a.color}, lineStyle:{color:a.color, type:"dashed", width:2.5},
+          symbol:"circle", symbolSize:5, legendHoverLink:false, tooltip:{show:true}, z:3});
+      });
+      opt.series[0].markArea={silent:true, itemStyle:{color:"rgba(217,154,43,.10)"},
+        label:{show:true, position:"insideTop", color:"#b9770e", fontSize:11},
+        data:[[{name:"预测", xAxis:myLabel(fcYear,plainYear)},{xAxis:myLabel(years[years.length-1],plainYear)}]]};
+    }
+    // 图例中给出「预测值」视觉示例
+    if(showFc){
+      opt.series.push({name:"预测值（USDA）", type:state.chartType==="bar"?"bar":"line", data:[],
+        itemStyle: state.chartType==="bar"
+          ? {color:"#d99a2b", opacity:.8, borderType:"dashed", borderColor:"#b9770e", borderWidth:2,
+             decal:{symbol:"rect", symbolSize:1.4, rotation:Math.PI/6, color:"rgba(255,255,255,.65)"}}
+          : {color:"#d99a2b"},
+        lineStyle: state.chartType==="bar" ? {} : {color:"#d99a2b", type:"dashed", width:2.5}});
+    }
+    // 多指标：按单位自动分配左右轴（第二单位起在右侧）
+    const unitSet=[...new Set(aligned.map(a=>a.base._unit||""))];
+    if(unitSet.length>1){
+      opt.grid.right = 70;
+      opt.yAxis = unitSet.map((u,idx)=>({type:"value", name:u,
+        position: idx===0?"left":"right", offset: idx>1?(idx-1)*60:0,
+        axisLabel:{formatter:v=>fmt(v),color:"#64756c"}, nameTextStyle:{color:"#8a968f"},
+        splitLine:{show:idx===0, lineStyle:{color:"#eef2ee"}}}));
+      opt.series.forEach(s=>{ if(s._unit!=null) s.yAxisIndex=unitSet.indexOf(s._unit); });
+    }
+    if(!state.chart) state.chart=echarts.init($("chart"));
+    state.chart.setOption(opt,{notMerge:true});
+    const srcNote = d.live
+      ? `数据源：USDA PSD 在线 API（实时查询）${state.nextRelease?" · 下次官方发布 "+state.nextRelease:""}`
+      : `该品类数据最新修订：${d.lastRevision}　|　来源：USDA FAS PSD Online（内置数据包）`;
+    $("chartMeta").innerHTML =
+      `<b>${title}</b>　单位：${unit||"—"}　|　品类：${d.name}（${d.group}）　|　${srcNote}`
+      + (showFc ? `　|　<span style="color:#b9770e">* ${myLabel(fcYear,plainYear)} 为 USDA 预测/估计值（虚线/半透明柱），未来仍会修订</span>` : "");
+    lastTable={kind:"annual", years, plainYear, series:aligned.map(a=>({name:a.base.name, data:years.map(y=>a.m[y]??null)})), unit, fcYear: showFc?fcYear:null};
+    buildTable();
+  }
+
+  // ---------- table & csv ----------
+  function buildTable(){
+    if(!$("dataTable")) return;  // 数据表卡片已移除
+
+    if(lastTable.kind==="monthly"){
+      const {xLabels, series}=lastTable;
+      let html=`<tr><th>发布期</th>${series.map(s=>`<th>${s.name}</th>`).join("")}</tr>`;
+      xLabels.forEach((x,i)=>{
+        html+=`<tr><td>${x}</td>${series.map(s=>`<td>${fmt(s.data[i])}</td>`).join("")}</tr>`;
+      });
+      $("dataTable").innerHTML=html;
+      return;
+    }
+    if(lastTable.kind==="seasonal"){
+      const {matrix}=lastTable;
+      let html=`<tr><th>年份</th>${MONTHS_CN.map(m=>`<th>${m}</th>`).join("")}</tr>`;
+      matrix.forEach(row=>{
+        const star = row.hasFc ? `<span style="color:#b9770e"> *</span>` : "";
+        const style = row.hasFc ? ` style="color:#b9770e"` : "";
+        html+=`<tr><td${style}>${row.Y}${star}</td>${row.vals.map(v=>`<td${style}>${fmt(v)}</td>`).join("")}</tr>`;
+      });
+      $("dataTable").innerHTML=html+`<caption style="text-align:left;color:#6b7a70;font-size:12px;padding-top:6px">单元格为该日历月归属市场年度的年度值；* 行包含最新预测年度的值</caption>`;
+      return;
+    }
+    const {years,plainYear,series,unit,fcYear}=lastTable;
+    let html=`<tr><th>市场年度</th>${series.map(s=>`<th>${s.name}</th>`).join("")}</tr>`;
+    years.forEach((y,i)=>{
+      const star = y===fcYear ? `<span style="color:#b9770e" title="USDA 预测/估计值"> *</span>` : "";
+      const style = y===fcYear ? ` style="color:#b9770e"` : "";
+      html+=`<tr><td${style}>${myLabel(y,plainYear)}${star}</td>${series.map(s=>`<td${style}>${fmt(s.data[i])}</td>`).join("")}</tr>`;
+    });
+    $("dataTable").innerHTML=html + (fcYear?`<caption style="text-align:left;color:#b9770e;font-size:12px;padding-top:6px">* 最新市场年度为 USDA 预测/估计值，后续月份仍会修订</caption>`:"");
+  }
+  function exportCSV(){
+    if(!lastTable) return;
+    if(lastTable.kind==="monthly"){
+      const {xLabels, series}=lastTable;
+      let csv="﻿发布期,"+series.map(s=>s.name).join(",")+"\n";
+      xLabels.forEach((x,i)=>{
+        csv+=x+","+series.map(s=>s.data[i]??"").join(",")+"\n";
+      });
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+      a.download=`PSD_${state.comm.code}_月度修订.csv`;
+      a.click();
+      return;
+    }
+    if(lastTable.kind==="seasonal"){
+      const {matrix}=lastTable;
+      let csv="﻿年份,"+MONTHS_CN.join(",")+"\n";
+      matrix.forEach(row=>{
+        csv+=row.Y+(row.hasFc?"*":"")+","+row.vals.map(v=>v??"").join(",")+"\n";
+      });
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+      a.download=`PSD_${state.comm.code}_${attrLabel()}_季节图.csv`;
+      a.click();
+      return;
+    }
+    const {years,plainYear,series,fcYear}=lastTable;
+    let csv="﻿市场年度,"+series.map(s=>s.name).join(",")+"\n";
+    years.forEach((y,i)=>{
+      csv+=myLabel(y,plainYear)+(y===fcYear?"*":"")+","+series.map(s=>valOf(s.data[i])??"").join(",")+"\n";
+    });
+    if(fcYear) csv+="\n* 最新市场年度为 USDA 预测/估计值\n";
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+    a.download=`PSD_${state.comm.code}_${attrLabel()}.csv`;
+    a.click();
+  }
+
+  window.addEventListener("resize",()=>state.chart&&state.chart.resize());
+  init();
+})();
+</script>
+</body>
+</html>
